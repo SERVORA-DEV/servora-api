@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Business;
 
+use App\Support\Branches\PhilippineLocalities;
 use Illuminate\Foundation\Http\FormRequest;
 
 class SpaBranchLocationRequest extends FormRequest
@@ -27,6 +28,11 @@ class SpaBranchLocationRequest extends FormRequest
             'latitude' => 'required|numeric|between:-90,90',
             'longitude' => 'required|numeric|between:-180,180',
             'formatted_address' => 'required|string',
+            'locality_code' => ['bail', 'sometimes', 'required', 'string', 'digits:10', function ($attribute, $value, $fail) {
+                if (app(PhilippineLocalities::class)->find($value) === null) {
+                    $fail('Choose a city or municipality from the list.');
+                }
+            }],
         ];
     }
 }

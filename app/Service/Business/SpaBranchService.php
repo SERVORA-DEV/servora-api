@@ -36,6 +36,7 @@ use App\Support\AppCache;
 use App\Support\Branches\BranchClosures;
 use App\Support\Branches\BranchHoursCalculator;
 use App\Support\Branches\ContactEmail;
+use App\Support\Branches\PhilippineLocalities;
 use App\Support\Catalog\ServiceKind;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -719,12 +720,13 @@ class SpaBranchService
     public function saveLocation(User $user, string $uuid, array $payload, ?Request $request = null)
     {
         return $this->updateRegistration($user, $uuid, function (SpaBranch $branch) use ($user, $payload, $request) {
-            $fields = ['latitude', 'longitude', 'formatted_address'];
+            $fields = ['latitude', 'longitude', 'formatted_address', 'locality_code'];
             $oldValues = $branch->only($fields);
             $branch->update([
                 'latitude' => $payload['latitude'],
                 'longitude' => $payload['longitude'],
                 'formatted_address' => $payload['formatted_address'],
+                'locality_code' => $payload['locality_code'] ?? app(PhilippineLocalities::class)->fromAddress($payload['formatted_address']),
             ]);
 
             $this->auditLogRepository->record($user->id, 'spa_branches', $branch->id, 'Update', $oldValues, $branch->only($fields), $request);

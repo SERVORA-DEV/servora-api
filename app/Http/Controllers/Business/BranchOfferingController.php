@@ -17,6 +17,6 @@ class BranchOfferingController extends Controller
     {
         $payload = $request->validated();
 
-        return $this->branchOfferingService->save($request->user(), $uuid, $payload['services'] ?? [], $payload['packages'] ?? []);
+        return $this->branchOfferingService->save($request->user(), $uuid, $payload['services'] ?? [], $payload['packages'] ?? [], $payload['specialty'] ?? null);
     }
 }

@@ -43,6 +43,7 @@ class SpaBranchResource extends JsonResource
             'description' => $this->description,
 
             'formatted_address' => $this->formatted_address,
+            'locality_code' => $this->locality_code,
 
             'latitude' => $this->latitude,
             'longitude' => $this->longitude,

@@ -36,6 +36,7 @@ class ServiceResource extends JsonResource
             'image_path' => $this->image_path,
             'image_url' => ImageUploadService::url($this->image_path),
             'is_active' => (bool) $this->is_active,
+            'specialty_branch_uuids' => $this->whenLoaded('specialtyBranches', fn () => $this->specialtyBranches->pluck('uuid')->values()),
             // The owner's "can be done at a client's home" tick.
             'home_service_available' => (bool) $this->home_service_available,
 

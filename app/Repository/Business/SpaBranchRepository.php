@@ -11,10 +11,20 @@ use App\Models\BranchService;
 use App\Models\SpaBranch;
 use App\Models\Staff;
 use App\Service\Business\MarketplaceReadiness;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 class SpaBranchRepository
 {
+    public function publicListings(): Builder
+    {
+        return MarketplaceReadiness::scope(SpaBranch::query()
+            ->where('verification_status', VerificationStatus::Verified->value)
+            ->where('operating_status', OperatingStatus::Active->value)
+            ->where('listing_visible', true)
+            ->whereNotNull('latitude')
+            ->whereNotNull('longitude'));
+    }
 
     // Backs GET /spas/nearby — only branches a client should ever be able to
     // browse to (Verified + Active, with a pin actually set). Distance is
@@ -26,7 +36,7 @@ class SpaBranchRepository
     // because it is outside some radius. Only $limit caps the list.
     public function nearby(float $lat, float $lng, int $limit): Collection
     {
-        $withDistance = SpaBranch::query()
+        $withDistance = $this->publicListings()
             ->select('spa_branches.*')
             ->selectRaw(
                 '(6371 * acos(least(1, greatest(-1,
@@ -34,13 +44,7 @@ class SpaBranchRepository
                     + sin(radians(?)) * sin(radians(latitude))
                 )))) as distance_km',
                 [$lat, $lng, $lat]
-            )
-            ->where('verification_status', VerificationStatus::Verified->value)
-            ->where('operating_status', OperatingStatus::Active->value)
-            ->where('listing_visible', true)
-            ->whereNotNull('latitude')
-            ->whereNotNull('longitude');
-        MarketplaceReadiness::scope($withDistance);
+            );
 
         // The extra relations feed Explore's filters (open now, category,
         // starting price) and are constrained exactly like the branch-detail

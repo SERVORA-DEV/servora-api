@@ -6,6 +6,7 @@ use App\Http\Controllers\LegalController;
 use App\Http\Controllers\MobileReleaseController;
 use App\Http\Controllers\ScannerController;
 use App\Http\Controllers\ServoraReviewController;
+use App\Http\Controllers\SpaRecommendationController;
 use App\Http\Controllers\System\SubscriptionPlanController;
 use App\Http\Controllers\XenditWebhookController;
 use Illuminate\Support\Facades\Route;
@@ -29,6 +30,8 @@ Route::get('/servora-reviews', [ServoraReviewController::class, 'published'])->m
 Route::get('/app/release', [MobileReleaseController::class, 'show'])->middleware('throttle:public-read');
 
 // The client app's spa pages and booking flow.
+Route::get('/spas/localities', [SpaRecommendationController::class, 'localities'])->middleware('throttle:public-read');
+Route::get('/spas/recommendations', [SpaRecommendationController::class, 'index'])->middleware('throttle:public-read');
 Route::controller(SpaBranchController::class)->prefix('spas')->group(function () {
     // Before spas/{uuid}, which would take "nearby" for a uuid.
     Route::get('nearby', 'nearby');

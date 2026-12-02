@@ -16,6 +16,11 @@ class Service extends Model
 
     protected $table = 'services';
 
+    public function specialtyBranches()
+    {
+        return $this->belongsToMany(SpaBranch::class, 'branch_service_specialties');
+    }
+
     protected $fillable = [
         'uuid',
         'spa_business_id',

@@ -6,12 +6,15 @@ use App\Exceptions\NotFound;
 use App\Models\BranchPackage;
 use App\Models\BranchService;
 use App\Models\Package;
+use App\Models\Service;
 use App\Models\ServiceVariant;
+use App\Models\SpaBranch;
 use App\Models\User;
 use App\Repository\Business\SpaBranchRepository;
 use App\Repository\SpaBusinessRepository;
 use App\Support\AppCache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 // What one branch offers — which services (per length) and packages, and at
 // what price — saved together. The picker in Branch Settings collects every
@@ -33,7 +36,7 @@ class BranchOfferingService
      * @param  array<int, array{variant_uuid: string, is_available: bool, custom_price?: float|null}>  $services
      * @param  array<int, array{package_uuid: string, is_available: bool, custom_price?: float|null}>  $packages
      */
-    public function save(User $user, string $branchUuid, array $services, array $packages)
+    public function save(User $user, string $branchUuid, array $services, array $packages, ?array $specialty = null)
     {
         $business = $this->spaBusinessRepository->findForUser($user);
 
@@ -60,6 +63,8 @@ class BranchOfferingService
                 ->where('spa_business_id', $business->id)
                 ->pluck('id', 'uuid')
             : collect();
+        $specialtyService = $specialty === null ? null : Service::where('spa_business_id', $business->id)
+            ->where('uuid', $specialty['service_uuid'])->firstOrFail();
 
         throw_if(
             $variantIds->count() !== count($services) || $packageIds->count() !== count($packages),
@@ -77,7 +82,10 @@ class BranchOfferingService
         ];
         $update = ['is_available', 'custom_price', 'deleted_at'];
 
-        DB::transaction(function () use ($services, $packages, $variantIds, $packageIds, $row, $update, $branch) {
+        DB::transaction(function () use ($services, $packages, $variantIds, $packageIds, $row, $update, $branch, $specialty, $specialtyService) {
+            if ($services || $specialtyService !== null) {
+                SpaBranch::whereKey($branch->id)->lockForUpdate()->firstOrFail();
+            }
             if ($services) {
                 BranchService::upsert(
                     array_map(fn ($s) => $row($s) + ['service_variant_id' => $variantIds[$s['variant_uuid']]], $services),
@@ -92,6 +100,18 @@ class BranchOfferingService
                     [...$update, 'home_custom_price'],
                 );
             }
+            if ($specialtyService !== null) {
+                if ((bool) $specialty['is_specialty']) {
+                    $offered = SpaBranchRepository::publicServices(BranchService::where('spa_branch_id', $branch->id))
+                        ->whereHas('serviceVariant', fn ($query) => $query->where('service_id', $specialtyService->id))->exists();
+                    if (! $offered) {
+                        throw ValidationException::withMessages(['specialty' => 'Offer an active service at this branch before marking it as a specialty.']);
+                    }
+                    $specialtyService->specialtyBranches()->syncWithoutDetaching([$branch->id]);
+                } else {
+                    $specialtyService->specialtyBranches()->detach($branch->id);
+                }
+            }
         });
 
         // upsert() fires no model events, so CacheInvalidation never sees
@@ -100,7 +120,9 @@ class BranchOfferingService
 
         $this->managerChanges->tell(
             $user, $branch, ManagerChangeNotifier::OFFERINGS, 'Branch Offerings Changed',
-            fn () => "changed what {$branch->branch_name} offers: ".$this->inWords($services, $packages).'.',
+            fn () => $services || $packages
+                ? "changed what {$branch->branch_name} offers: ".$this->inWords($services, $packages).'.'
+                : "updated the branch specialty for {$specialtyService?->name} at {$branch->branch_name}.",
         );
 
         $saved = fn (array $item, string $key) => [

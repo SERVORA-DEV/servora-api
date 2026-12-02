@@ -28,6 +28,7 @@ class SpaBranch extends Model
         'latitude',
         'longitude',
         'formatted_address',
+        'locality_code',
 
         'cover_photo',
 

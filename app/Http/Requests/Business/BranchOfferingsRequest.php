@@ -30,6 +30,10 @@ class BranchOfferingsRequest extends FormRequest
             'packages.*.is_available' => 'required|boolean',
             'packages.*.home_custom_price' => 'nullable|numeric|min:0|max:1000000|decimal:0,2',
             'packages.*.custom_price' => 'nullable|numeric|min:0|max:1000000|decimal:0,2',
+
+            'specialty' => 'sometimes|array:service_uuid,is_specialty|required_array_keys:service_uuid,is_specialty',
+            'specialty.service_uuid' => 'required_with:specialty|uuid',
+            'specialty.is_specialty' => 'required_with:specialty|boolean',
         ];
     }
 }

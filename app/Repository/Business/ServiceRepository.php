@@ -18,6 +18,7 @@ class ServiceRepository
     public function paginateForBusiness(int $spaBusinessId, array $branchIds, int $perPage = 15)
     {
         return Service::with(['variants' => fn ($q) => $q->with(['branchServices' => fn ($q2) => $q2->whereIn('spa_branch_id', $branchIds)->with('branch')])])
+            ->with(['specialtyBranches' => fn ($q) => $q->whereIn('spa_branches.id', $branchIds)->select('spa_branches.id', 'spa_branches.uuid')])
             ->with(Service::hasParts() ? ['parts'] : [])
             ->where('spa_business_id', $spaBusinessId)
             ->latest()
@@ -52,6 +53,7 @@ class ServiceRepository
 
         if ($branchIds !== null) {
             $query->with(['variants' => fn ($q) => $q->with(['branchServices' => fn ($q2) => $q2->whereIn('spa_branch_id', $branchIds)->with('branch')])]);
+            $query->with(['specialtyBranches' => fn ($q) => $q->whereIn('spa_branches.id', $branchIds)->select('spa_branches.id', 'spa_branches.uuid')]);
         } else {
             $query->with('variants');
         }
